@@ -80,14 +80,9 @@ export async function POST(req: NextRequest) {
     }
 
     const monthlyFixed = roundMoney(parsed.monthlyFixedSalary);
-    let basicSalary = roundMoney(parsed.basicSalary || 0);
-    let hra = roundMoney(parsed.hra || 0);
-    let otherAllowances = roundMoney(parsed.otherAllowances || 0);
-    if (basicSalary + hra + otherAllowances === 0 && monthlyFixed > 0) {
-      basicSalary = roundMoney(monthlyFixed * 0.5);
-      hra = roundMoney(monthlyFixed * 0.25);
-      otherAllowances = roundMoney(monthlyFixed - basicSalary - hra);
-    }
+    const basicSalary = roundMoney(parsed.basicSalary || 0);
+    const hra = roundMoney(parsed.hra || 0);
+    const otherAllowances = roundMoney(parsed.otherAllowances || 0);
 
     const salaryEffectiveDate = parsed.salaryEffectiveDate || parsed.joiningDate;
     const tempPassword =

@@ -67,27 +67,33 @@ export default function EmployeeSalaryPage() {
             <CardTitle>Monthly Fixed Compensation</CardTitle>
             <CardDescription>Salary components are configured by Hyperscript Solutions HR.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-4">
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg bg-slate-50 p-3">
               <p className="text-xs text-slate-500">Total Fixed</p>
               <p className="mt-1 text-lg font-bold text-[#0B1E3D]">
                 {formatCurrency(emp.monthlyFixedSalary)}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Basic</p>
-              <p className="mt-1 text-lg font-semibold text-slate-800">{formatCurrency(emp.basicSalary)}</p>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">HRA</p>
-              <p className="mt-1 text-lg font-semibold text-slate-800">{formatCurrency(emp.hra)}</p>
-            </div>
-            <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">Other Allowances</p>
-              <p className="mt-1 text-lg font-semibold text-slate-800">
-                {formatCurrency(emp.otherAllowances)}
-              </p>
-            </div>
+            {emp.basicSalary > 0 ? (
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-xs text-slate-500">Basic</p>
+                <p className="mt-1 text-lg font-semibold text-slate-800">{formatCurrency(emp.basicSalary)}</p>
+              </div>
+            ) : null}
+            {emp.hra > 0 ? (
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-xs text-slate-500">HRA</p>
+                <p className="mt-1 text-lg font-semibold text-slate-800">{formatCurrency(emp.hra)}</p>
+              </div>
+            ) : null}
+            {emp.otherAllowances > 0 ? (
+              <div className="rounded-lg bg-slate-50 p-3">
+                <p className="text-xs text-slate-500">Other Allowances</p>
+                <p className="mt-1 text-lg font-semibold text-slate-800">
+                  {formatCurrency(emp.otherAllowances)}
+                </p>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

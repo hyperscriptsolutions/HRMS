@@ -849,13 +849,9 @@ export default function EmployeeDetailPage() {
                   required
                   value={salForm.monthlyFixedSalary}
                   onChange={(e) => {
-                    const n = Number(e.target.value) || 0;
                     setSalForm({
                       ...salForm,
                       monthlyFixedSalary: e.target.value,
-                      basicSalary: String(Math.round(n * 0.5)),
-                      hra: String(Math.round(n * 0.25)),
-                      otherAllowances: String(Math.max(0, n - Math.round(n * 0.5) - Math.round(n * 0.25))),
                     });
                   }}
                 />

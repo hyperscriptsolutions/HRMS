@@ -152,14 +152,22 @@ export function generateSalarySlipPDF(slip: ISalarySlip): Promise<Buffer> {
 
     y += 24;
 
-    const earningRows: Array<[string, number]> = [
-      ["Basic Salary", earnings.basicSalary ?? 0],
-      ["House Rent Allowance (HRA)", earnings.hra ?? 0],
-      ["Other Allowances", earnings.otherAllowances ?? 0],
-      ["Incentives", earnings.incentives ?? 0],
-      ["Overtime Pay", earnings.overtime ?? 0],
-      ["Bonus", earnings.bonus ?? 0],
-    ];
+    const hasBreakdown = (earnings.hra ?? 0) > 0 || (earnings.otherAllowances ?? 0) > 0;
+    const earningRows: Array<[string, number]> = hasBreakdown
+      ? [
+          ["Basic Salary", earnings.basicSalary ?? 0],
+          ["House Rent Allowance (HRA)", earnings.hra ?? 0],
+          ["Other Allowances", earnings.otherAllowances ?? 0],
+          ["Incentives", earnings.incentives ?? 0],
+          ["Overtime Pay", earnings.overtime ?? 0],
+          ["Bonus", earnings.bonus ?? 0],
+        ]
+      : [
+          ["Monthly Fixed Salary", earnings.basicSalary ?? 0],
+          ...((earnings.incentives ?? 0) > 0 ? [["Incentives", earnings.incentives] as [string, number]] : []),
+          ...((earnings.overtime ?? 0) > 0 ? [["Overtime Pay", earnings.overtime] as [string, number]] : []),
+          ...((earnings.bonus ?? 0) > 0 ? [["Bonus", earnings.bonus] as [string, number]] : []),
+        ];
     if ((earnings.adjustmentAdditions ?? 0) > 0) {
       earningRows.push(["Authorized Adjustments (+)", earnings.adjustmentAdditions]);
     }

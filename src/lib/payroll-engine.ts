@@ -297,9 +297,10 @@ export function calculateMonthlyPayroll(input: PayrollCalculationInput): Payroll
   let hra = rawHra;
   let otherAllowances = rawOther;
   if (basicSalary + hra + otherAllowances === 0 && monthlyFixedSalary > 0) {
-    basicSalary = roundMoney(monthlyFixedSalary * 0.5);
-    hra = roundMoney(monthlyFixedSalary * 0.25);
-    otherAllowances = roundMoney(monthlyFixedSalary - basicSalary - hra);
+    // Keep as a single Monthly Fixed Salary without auto-splitting into HRA/Other Allowances
+    basicSalary = monthlyFixedSalary;
+    hra = 0;
+    otherAllowances = 0;
   }
 
   const pfApplicable = salaryStructure?.pfApplicable ?? employee.pfApplicable ?? false;

@@ -151,9 +151,15 @@ export default function EmployeeProfilePage() {
             </CardHeader>
             <CardContent>
               <Row label="Monthly Fixed Salary" value={formatCurrency(employee.monthlyFixedSalary)} />
-              <Row label="Basic Salary" value={formatCurrency(employee.basicSalary)} />
-              <Row label="HRA" value={formatCurrency(employee.hra)} />
-              <Row label="Other Allowances" value={formatCurrency(employee.otherAllowances)} />
+              {employee.basicSalary > 0 ? (
+                <Row label="Basic Salary" value={formatCurrency(employee.basicSalary)} />
+              ) : null}
+              {employee.hra > 0 ? (
+                <Row label="HRA" value={formatCurrency(employee.hra)} />
+              ) : null}
+              {employee.otherAllowances > 0 ? (
+                <Row label="Other Allowances" value={formatCurrency(employee.otherAllowances)} />
+              ) : null}
               <Row label="Payment Method" value={PAYMENT_METHOD_LABELS[employee.salaryPaymentMethod] || employee.salaryPaymentMethod} />
               <Row label="PAN Number" value={employee.panNumber} />
             </CardContent>

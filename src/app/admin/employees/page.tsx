@@ -659,7 +659,7 @@ export default function AdminEmployeesPage() {
                   {showOptionalSalary ? (
                     <div className="grid gap-3 sm:grid-cols-2 border-t border-slate-200 bg-white p-3.5 rounded-b-lg">
                       <p className="sm:col-span-2 text-[11px] text-slate-500">
-                        Leave blank to keep only the Monthly Fixed Salary (auto-split into Basic/HRA/Other on payroll if needed).
+                        Leave blank to keep only the Monthly Fixed Salary without dividing it into separate categories.
                       </p>
                       <div className="space-y-1">
                         <Label htmlFor="f-basic">Basic Salary (₹, optional)</Label>
