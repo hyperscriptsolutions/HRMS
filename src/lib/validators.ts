@@ -58,6 +58,7 @@ export const createEmployeeSchema = z.object({
 
 export const updateEmployeeSchema = createEmployeeSchema.partial().extend({
   reason: z.string().max(300).optional(),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").optional(),
 });
 
 export const salaryStructureSchema = z.object({

@@ -7,6 +7,7 @@ import {
   Search,
   Users,
   Eye,
+  Pencil,
   Building2,
   Mail,
   Phone,
@@ -361,11 +362,18 @@ export default function AdminEmployeesPage() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={`/admin/employees/${emp._id}`}>
-                          <Eye className="h-3.5 w-3.5" /> View
-                        </Link>
-                      </Button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button asChild variant="primary" size="sm">
+                          <Link href={`/admin/employees/${emp._id}`}>
+                            <Pencil className="h-3.5 w-3.5" /> Edit
+                          </Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={`/admin/employees/${emp._id}`}>
+                            <Eye className="h-3.5 w-3.5" /> View
+                          </Link>
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

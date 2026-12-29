@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/db";
 import { Employee } from "@/models/Employee";
 import { User } from "@/models/User";
 import { SalaryStructure } from "@/models/SalaryStructure";
-import { assertSelfOrAdmin, requireAdmin, requireAuth } from "@/lib/auth";
+import { assertSelfOrAdmin, hashPassword, requireAdmin, requireAuth } from "@/lib/auth";
 import { updateEmployeeSchema } from "@/lib/validators";
 import { recordAudit } from "@/lib/audit";
 import { AppError, assertObjectId, fail, ok } from "@/lib/errors";
@@ -88,8 +88,20 @@ export async function PATCH(
     }> = [];
 
     for (const [key, value] of Object.entries(parsed)) {
-      if (key === "reason" || key === "initialPassword" || value === undefined) continue;
+      if (key === "reason" || key === "initialPassword" || key === "newPassword" || value === undefined) continue;
       const currentVal = (employee as unknown as Record<string, unknown>)[key];
+
+      if (key === "email" && String(value).toLowerCase() !== employee.email.toLowerCase()) {
+        const lowerEmail = String(value).toLowerCase();
+        const dupEmp = await Employee.findOne({ email: lowerEmail, _id: { $ne: employee._id } }).lean();
+        if (dupEmp) {
+          throw new AppError("Another employee already uses this email address.", 409, "DUPLICATE_EMAIL");
+        }
+        const dupUser = await User.findOne({ email: lowerEmail, _id: { $ne: employee.user } }).lean();
+        if (dupUser) {
+          throw new AppError("Another login account already uses this email address.", 409, "DUPLICATE_USER");
+        }
+      }
 
       if (
         (TRACKED_HISTORY_FIELDS as readonly string[]).includes(key) &&
@@ -120,16 +132,28 @@ export async function PATCH(
       }
     }
 
+    const userUpdate: Record<string, unknown> = {};
     if (parsed.status !== undefined) {
       employee.isActive = parsed.status === "active";
-      if (employee.user) {
-        await User.findByIdAndUpdate(employee.user, {
-          isActive: parsed.status === "active",
-          ...(parsed.fullName ? { fullName: parsed.fullName } : {}),
-        });
-      }
-    } else if (parsed.fullName && employee.user) {
-      await User.findByIdAndUpdate(employee.user, { fullName: parsed.fullName });
+      userUpdate.isActive = parsed.status === "active";
+    }
+    if (parsed.fullName) userUpdate.fullName = parsed.fullName;
+    if (parsed.email) userUpdate.email = parsed.email.toLowerCase();
+    if (parsed.newPassword) {
+      userUpdate.passwordHash = await hashPassword(parsed.newPassword);
+      newEntries.push({
+        field: "password",
+        previousValue: "••••••••",
+        newValue: "Reset by Admin",
+        changedBy: new mongoose.Types.ObjectId(admin.id),
+        changedByName: admin.fullName,
+        reason: parsed.reason || "Password reset by Admin",
+        changedAt: new Date(),
+      });
+    }
+
+    if (employee.user && Object.keys(userUpdate).length > 0) {
+      await User.findByIdAndUpdate(employee.user, userUpdate);
     }
 
     if (newEntries.length > 0) {
@@ -139,6 +163,10 @@ export async function PATCH(
 
     await employee.save();
 
+    // Never log plaintext passwords into auditLogs
+    const safeAuditAfter = { ...parsed };
+    if (safeAuditAfter.newPassword) safeAuditAfter.newPassword = "[REDACTED]";
+
     await recordAudit({
       actor: admin,
       action: "EMPLOYEE_UPDATED",
@@ -146,7 +174,7 @@ export async function PATCH(
       entityId: String(employee._id),
       summary: `Updated employee ${employee.fullName} (${employee.employeeCode})`,
       before: beforeSnapshot,
-      after: parsed,
+      after: safeAuditAfter,
       reason: parsed.reason,
       req,
     });

@@ -123,7 +123,9 @@ export default function EmployeeDetailPage() {
   const [error, setError] = useState("");
 
   // Edit profile state
-  const [editForm, setEditForm] = useState<Partial<EmployeeDetail> & { reason?: string }>({});
+  const [editForm, setEditForm] = useState<
+    Partial<EmployeeDetail> & { reason?: string; newPassword?: string }
+  >({});
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Upload doc modal
@@ -197,10 +199,15 @@ export default function EmployeeDetailPage() {
         body: JSON.stringify({
           fullName: editForm.fullName,
           fatherName: editForm.fatherName,
+          dateOfBirth: editForm.dateOfBirth,
+          gender: editForm.gender,
+          email: editForm.email,
           mobile: editForm.mobile,
           currentAddress: editForm.currentAddress,
+          permanentAddress: editForm.permanentAddress,
           designation: editForm.designation,
           department: editForm.department,
+          joiningDate: editForm.joiningDate,
           status: editForm.status,
           employmentType: editForm.employmentType,
           workLocation: editForm.workLocation,
@@ -209,9 +216,11 @@ export default function EmployeeDetailPage() {
           bloodGroup: editForm.bloodGroup,
           emergencyContactName: editForm.emergencyContactName,
           emergencyContactPhone: editForm.emergencyContactPhone,
+          salaryPaymentMethod: editForm.salaryPaymentMethod,
           panNumber: editForm.panNumber,
           bankAccountNumber: editForm.bankAccountNumber,
           bankIfsc: editForm.bankIfsc,
+          ...(editForm.newPassword?.trim() ? { newPassword: editForm.newPassword.trim() } : {}),
           reason: editForm.reason || "Admin profile update",
         }),
       });
@@ -454,134 +463,271 @@ export default function EmployeeDetailPage() {
             <CardDescription>Changes to designation, department, status, or salary are logged automatically.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSaveProfile} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-1">
-                <Label htmlFor="ed-name">Full Name</Label>
-                <Input
-                  id="ed-name"
-                  value={editForm.fullName || ""}
-                  onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-desig">Designation</Label>
-                <Input
-                  id="ed-desig"
-                  value={editForm.designation || ""}
-                  onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-dept">Department</Label>
-                <SelectNative
-                  id="ed-dept"
-                  value={editForm.department || ""}
-                  onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
-                >
-                  {DEPARTMENTS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </SelectNative>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-mobile">Mobile</Label>
-                <Input
-                  id="ed-mobile"
-                  value={editForm.mobile || ""}
-                  onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-status">Status</Label>
-                <SelectNative
-                  id="ed-status"
-                  value={editForm.status || "active"}
-                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="resigned">Resigned</option>
-                </SelectNative>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-loc">Work Location</Label>
-                <Input
-                  id="ed-loc"
-                  value={editForm.workLocation || ""}
-                  onChange={(e) => setEditForm({ ...editForm, workLocation: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-sstart">Shift Start</Label>
-                <Input
-                  id="ed-sstart"
-                  type="time"
-                  value={editForm.shiftStart || "09:30"}
-                  onChange={(e) => setEditForm({ ...editForm, shiftStart: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-send">Shift End</Label>
-                <Input
-                  id="ed-send"
-                  type="time"
-                  value={editForm.shiftEnd || "18:30"}
-                  onChange={(e) => setEditForm({ ...editForm, shiftEnd: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-pan">PAN Number</Label>
-                <Input
-                  id="ed-pan"
-                  value={editForm.panNumber || ""}
-                  onChange={(e) => setEditForm({ ...editForm, panNumber: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-bank">Bank Account Number</Label>
-                <Input
-                  id="ed-bank"
-                  value={editForm.bankAccountNumber || ""}
-                  onChange={(e) => setEditForm({ ...editForm, bankAccountNumber: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-ifsc">Bank IFSC</Label>
-                <Input
-                  id="ed-ifsc"
-                  value={editForm.bankIfsc || ""}
-                  onChange={(e) => setEditForm({ ...editForm, bankIfsc: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-ec">Emergency Contact Phone</Label>
-                <Input
-                  id="ed-ec"
-                  value={editForm.emergencyContactPhone || ""}
-                  onChange={(e) => setEditForm({ ...editForm, emergencyContactPhone: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="ed-addr">Current Address</Label>
-                <Textarea
-                  id="ed-addr"
-                  rows={2}
-                  value={editForm.currentAddress || ""}
-                  onChange={(e) => setEditForm({ ...editForm, currentAddress: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ed-reason">Audit Note / Reason</Label>
-                <Input
-                  id="ed-reason"
-                  placeholder="Optional reason for changes"
-                  value={editForm.reason || ""}
-                  onChange={(e) => setEditForm({ ...editForm, reason: e.target.value })}
-                />
-              </div>
-              <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-2">
+            <form onSubmit={handleSaveProfile} className="space-y-6">
+              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
+                <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
+                  Personal Details
+                </legend>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-name">Full Name *</Label>
+                  <Input
+                    id="ed-name"
+                    required
+                    value={editForm.fullName || ""}
+                    onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-father">Father&apos;s Name</Label>
+                  <Input
+                    id="ed-father"
+                    value={editForm.fatherName || ""}
+                    onChange={(e) => setEditForm({ ...editForm, fatherName: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-email">Email Address *</Label>
+                  <Input
+                    id="ed-email"
+                    type="email"
+                    required
+                    value={editForm.email || ""}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-mobile">Mobile *</Label>
+                  <Input
+                    id="ed-mobile"
+                    required
+                    value={editForm.mobile || ""}
+                    onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-dob">Date of Birth</Label>
+                  <Input
+                    id="ed-dob"
+                    type="date"
+                    value={editForm.dateOfBirth || ""}
+                    onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="ed-gender">Gender</Label>
+                    <SelectNative
+                      id="ed-gender"
+                      value={editForm.gender || "male"}
+                      onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                    >
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </SelectNative>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="ed-blood">Blood Group</Label>
+                    <Input
+                      id="ed-blood"
+                      value={editForm.bloodGroup || ""}
+                      onChange={(e) => setEditForm({ ...editForm, bloodGroup: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-ec-name">Emergency Contact Name</Label>
+                  <Input
+                    id="ed-ec-name"
+                    value={editForm.emergencyContactName || ""}
+                    onChange={(e) => setEditForm({ ...editForm, emergencyContactName: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-ec">Emergency Contact Phone</Label>
+                  <Input
+                    id="ed-ec"
+                    value={editForm.emergencyContactPhone || ""}
+                    onChange={(e) => setEditForm({ ...editForm, emergencyContactPhone: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2 lg:col-span-3 grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="ed-addr">Current Address</Label>
+                    <Textarea
+                      id="ed-addr"
+                      rows={2}
+                      value={editForm.currentAddress || ""}
+                      onChange={(e) => setEditForm({ ...editForm, currentAddress: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="ed-paddr">Permanent Address</Label>
+                    <Textarea
+                      id="ed-paddr"
+                      rows={2}
+                      value={editForm.permanentAddress || ""}
+                      onChange={(e) => setEditForm({ ...editForm, permanentAddress: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
+                <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
+                  Employment Details
+                </legend>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-desig">Designation *</Label>
+                  <Input
+                    id="ed-desig"
+                    required
+                    value={editForm.designation || ""}
+                    onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-dept">Department *</Label>
+                  <SelectNative
+                    id="ed-dept"
+                    value={editForm.department || ""}
+                    onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
+                  >
+                    {DEPARTMENTS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </SelectNative>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-joining">Joining Date *</Label>
+                  <Input
+                    id="ed-joining"
+                    type="date"
+                    required
+                    value={editForm.joiningDate || ""}
+                    onChange={(e) => setEditForm({ ...editForm, joiningDate: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-etype">Employment Type</Label>
+                  <SelectNative
+                    id="ed-etype"
+                    value={editForm.employmentType || "full_time"}
+                    onChange={(e) => setEditForm({ ...editForm, employmentType: e.target.value })}
+                  >
+                    <option value="full_time">Full Time</option>
+                    <option value="probation">Probation</option>
+                    <option value="part_time">Part Time</option>
+                    <option value="contract">Contract</option>
+                    <option value="intern">Intern</option>
+                  </SelectNative>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-status">Status</Label>
+                  <SelectNative
+                    id="ed-status"
+                    value={editForm.status || "active"}
+                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="resigned">Resigned</option>
+                  </SelectNative>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-loc">Work Location</Label>
+                  <Input
+                    id="ed-loc"
+                    value={editForm.workLocation || ""}
+                    onChange={(e) => setEditForm({ ...editForm, workLocation: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-sstart">Shift Start</Label>
+                  <Input
+                    id="ed-sstart"
+                    type="time"
+                    value={editForm.shiftStart || "09:30"}
+                    onChange={(e) => setEditForm({ ...editForm, shiftStart: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-send">Shift End</Label>
+                  <Input
+                    id="ed-send"
+                    type="time"
+                    value={editForm.shiftEnd || "18:30"}
+                    onChange={(e) => setEditForm({ ...editForm, shiftEnd: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-paymethod">Payment Method</Label>
+                  <SelectNative
+                    id="ed-paymethod"
+                    value={editForm.salaryPaymentMethod || "bank_transfer"}
+                    onChange={(e) => setEditForm({ ...editForm, salaryPaymentMethod: e.target.value })}
+                  >
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="upi">UPI</option>
+                    <option value="cash">Cash</option>
+                    <option value="cheque">Cheque</option>
+                  </SelectNative>
+                </div>
+              </fieldset>
+
+              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
+                <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
+                  Banking, Login Reset & Audit
+                </legend>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-pan">PAN Number</Label>
+                  <Input
+                    id="ed-pan"
+                    value={editForm.panNumber || ""}
+                    onChange={(e) => setEditForm({ ...editForm, panNumber: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-bank">Bank Account Number</Label>
+                  <Input
+                    id="ed-bank"
+                    value={editForm.bankAccountNumber || ""}
+                    onChange={(e) => setEditForm({ ...editForm, bankAccountNumber: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-ifsc">Bank IFSC</Label>
+                  <Input
+                    id="ed-ifsc"
+                    value={editForm.bankIfsc || ""}
+                    onChange={(e) => setEditForm({ ...editForm, bankIfsc: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="ed-reason">Audit Note / Reason</Label>
+                  <Input
+                    id="ed-reason"
+                    placeholder="Optional reason for changes"
+                    value={editForm.reason || ""}
+                    onChange={(e) => setEditForm({ ...editForm, reason: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-newpw">Reset Login Password (optional)</Label>
+                  <Input
+                    id="ed-newpw"
+                    type="text"
+                    minLength={8}
+                    placeholder="Leave blank to keep current"
+                    value={editForm.newPassword || ""}
+                    onChange={(e) => setEditForm({ ...editForm, newPassword: e.target.value })}
+                  />
+                </div>
+              </fieldset>
+
+              <div className="flex justify-end">
                 <Button type="submit" variant="primary" disabled={savingProfile}>
                   {savingProfile ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
