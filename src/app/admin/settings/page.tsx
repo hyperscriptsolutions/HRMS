@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { Save, Plus, Trash2, ShieldCheck, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Save, Plus, Trash2, ShieldCheck, Loader2, UserCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, LoadingState, ErrorBanner } from "@/components/ui/feedback";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,8 +68,12 @@ interface AuditLogItem {
 }
 
 export default function AdminSettingsPage() {
+  const router = useRouter();
   const [settings, setSettings] = useState<CompanySettingsData | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [adminName, setAdminName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [savingAdminName, setSavingAdminName] = useState(false);
   const [tab, setTab] = useState<"company" | "policies" | "holidays" | "audit">("policies");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -83,12 +88,15 @@ export default function AdminSettingsPage() {
     setLoading(true);
     setError("");
     try {
-      const [sRes, aRes] = await Promise.all([
+      const [sRes, aRes, meRes] = await Promise.all([
         apiFetch<CompanySettingsData>("/api/settings"),
         apiFetch<AuditLogItem[]>("/api/audit-logs?limit=40"),
+        apiFetch<{ user: { fullName: string; email: string } }>("/api/auth/me"),
       ]);
       setSettings(sRes.data);
       setAuditLogs(aRes.data);
+      setAdminName(meRes.data.user.fullName);
+      setAdminEmail(meRes.data.user.email);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load settings.");
     } finally {
@@ -117,6 +125,28 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const handleSaveAdminName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminName.trim().length < 2) {
+      toast.error("Name must be at least 2 characters.");
+      return;
+    }
+    setSavingAdminName(true);
+    try {
+      await apiFetch("/api/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ fullName: adminName.trim() }),
+      });
+      toast.success("Admin name updated.");
+      router.refresh();
+      load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update name.");
+    } finally {
+      setSavingAdminName(false);
+    }
+  };
+
   if (loading) return <LoadingState />;
   if (error || !settings) return <ErrorBanner message={error || "No settings"} onRetry={load} />;
 
@@ -124,7 +154,7 @@ export default function AdminSettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings & Policies"
-        description="Configure salary calculation rules, short-leave limits, shift timings, holidays, and audit logs."
+        description="Configure your admin name, salary calculation rules, short-leave limits, shift timings, holidays, and audit logs."
         actions={
           <Button variant="primary" onClick={handleSave} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -132,6 +162,41 @@ export default function AdminSettingsPage() {
           </Button>
         }
       />
+
+      {/* Admin Display Name Card (always accessible on Settings) */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UserCircle className="h-5 w-5 text-sky-600" /> My Admin Account
+          </CardTitle>
+          <CardDescription>
+            Update the display name shown in the sidebar, approvals, and audit logs ({adminEmail}).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSaveAdminName} className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1 flex-1 min-w-[220px] max-w-sm">
+              <Label htmlFor="admin-display-name">Admin Display Name</Label>
+              <Input
+                id="admin-display-name"
+                required
+                minLength={2}
+                maxLength={120}
+                value={adminName}
+                onChange={(e) => setAdminName(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="default" disabled={savingAdminName}>
+              {savingAdminName ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              Update Name
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       <div className="flex flex-wrap gap-1 border-b border-slate-200">
         {[
