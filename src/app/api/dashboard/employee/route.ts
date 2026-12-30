@@ -99,6 +99,11 @@ export async function GET(req: NextRequest) {
         (employee?.department && a.targetDepartments.includes(employee.department))
     );
 
+    const casualTotal = employee?.leaveQuota?.casual ?? settings.leavePolicy.annualCasualLeaves;
+    const sickTotal = employee?.leaveQuota?.sick ?? settings.leavePolicy.annualSickLeaves;
+    const emergencyTotal =
+      employee?.leaveQuota?.emergency ?? settings.leavePolicy.annualEmergencyLeaves;
+
     return ok({
       today,
       month,
@@ -123,16 +128,16 @@ export async function GET(req: NextRequest) {
       },
       leaveBalance: {
         casual: {
-          total: settings.leavePolicy.annualCasualLeaves,
-          remaining: Math.max(0, settings.leavePolicy.annualCasualLeaves - usedCasual),
+          total: casualTotal,
+          remaining: Math.max(0, casualTotal - usedCasual),
         },
         sick: {
-          total: settings.leavePolicy.annualSickLeaves,
-          remaining: Math.max(0, settings.leavePolicy.annualSickLeaves - usedSick),
+          total: sickTotal,
+          remaining: Math.max(0, sickTotal - usedSick),
         },
         emergency: {
-          total: settings.leavePolicy.annualEmergencyLeaves,
-          remaining: Math.max(0, settings.leavePolicy.annualEmergencyLeaves - usedEmergency),
+          total: emergencyTotal,
+          remaining: Math.max(0, emergencyTotal - usedEmergency),
         },
       },
       pendingLeaves,

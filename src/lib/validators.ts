@@ -53,6 +53,13 @@ export const createEmployeeSchema = z.object({
   bankIfsc: z.string().max(20).optional().default(""),
   panNumber: z.string().max(20).optional().default(""),
   aadhaarMasked: z.string().max(20).optional().default(""),
+  leaveQuota: z
+    .object({
+      casual: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
+      sick: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
+      emergency: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
+    })
+    .optional(),
   initialPassword: z.string().min(8, "Password must be at least 8 characters").optional(),
 });
 

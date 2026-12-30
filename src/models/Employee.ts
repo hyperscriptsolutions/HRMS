@@ -59,6 +59,12 @@ export interface IEmployee extends Document {
   bankIfsc?: string;
   panNumber?: string;
   aadhaarMasked?: string;
+  // Optional per-employee annual leave / holiday allowance overrides
+  leaveQuota?: {
+    casual?: number | null;
+    sick?: number | null;
+    emergency?: number | null;
+  };
   // History
   changeHistory: IEmployeeChangeEntry[];
   isActive: boolean;
@@ -134,6 +140,11 @@ const EmployeeSchema = new Schema<IEmployee>(
     bankIfsc: { type: String, default: "" },
     panNumber: { type: String, default: "" },
     aadhaarMasked: { type: String, default: "" },
+    leaveQuota: {
+      casual: { type: Number, default: null, min: 0 },
+      sick: { type: Number, default: null, min: 0 },
+      emergency: { type: Number, default: null, min: 0 },
+    },
     changeHistory: { type: [ChangeEntrySchema], default: [] },
     isActive: { type: Boolean, default: true, index: true },
   },

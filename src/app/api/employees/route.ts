@@ -5,6 +5,7 @@ import { Employee } from "@/models/Employee";
 import { User } from "@/models/User";
 import { SalaryStructure } from "@/models/SalaryStructure";
 import { hashPassword, requireAdmin } from "@/lib/auth";
+import { encryptSecret } from "@/lib/crypto";
 import { createEmployeeSchema } from "@/lib/validators";
 import { generateNextEmployeeCode, getCompanySettings } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
@@ -130,6 +131,13 @@ export async function POST(req: NextRequest) {
       bankIfsc: parsed.bankIfsc,
       panNumber: parsed.panNumber,
       aadhaarMasked: parsed.aadhaarMasked,
+      leaveQuota: parsed.leaveQuota
+        ? {
+            casual: parsed.leaveQuota.casual ?? null,
+            sick: parsed.leaveQuota.sick ?? null,
+            emergency: parsed.leaveQuota.emergency ?? null,
+          }
+        : undefined,
       isActive: parsed.status === "active",
     });
 
@@ -137,6 +145,7 @@ export async function POST(req: NextRequest) {
       email: parsed.email,
       username: employeeCode.toLowerCase(),
       passwordHash,
+      adminSavedPasswordEnc: encryptSecret(tempPassword),
       role: "employee",
       fullName: parsed.fullName,
       employee: employee._id,

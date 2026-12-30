@@ -5,6 +5,7 @@ import { Employee } from "@/models/Employee";
 import { User } from "@/models/User";
 import { SalaryStructure } from "@/models/SalaryStructure";
 import { assertSelfOrAdmin, hashPassword, requireAdmin, requireAuth } from "@/lib/auth";
+import { encryptSecret } from "@/lib/crypto";
 import { updateEmployeeSchema } from "@/lib/validators";
 import { recordAudit } from "@/lib/audit";
 import { AppError, assertObjectId, fail, ok } from "@/lib/errors";
@@ -141,6 +142,7 @@ export async function PATCH(
     if (parsed.email) userUpdate.email = parsed.email.toLowerCase();
     if (parsed.newPassword) {
       userUpdate.passwordHash = await hashPassword(parsed.newPassword);
+      userUpdate.adminSavedPasswordEnc = encryptSecret(parsed.newPassword);
       newEntries.push({
         field: "password",
         previousValue: "••••••••",

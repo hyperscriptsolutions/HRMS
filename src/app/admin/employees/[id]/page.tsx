@@ -17,7 +17,10 @@ import {
   Lock,
   Unlock,
   Eye,
+  EyeOff,
   Camera,
+  KeyRound,
+  Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DocumentPreviewModal, type PreviewDocState } from "@/components/documents/DocumentPreviewModal";
@@ -74,6 +77,11 @@ interface EmployeeDetail {
   panNumber: string;
   bankAccountNumber: string;
   bankIfsc: string;
+  leaveQuota?: {
+    casual?: number | null;
+    sick?: number | null;
+    emergency?: number | null;
+  };
   changeHistory: Array<{
     field: string;
     previousValue: unknown;
@@ -124,9 +132,25 @@ export default function EmployeeDetailPage() {
 
   // Edit profile state
   const [editForm, setEditForm] = useState<
-    Partial<EmployeeDetail> & { reason?: string; newPassword?: string }
+    Partial<EmployeeDetail> & {
+      reason?: string;
+      newPassword?: string;
+      leaveCasual?: string;
+      leaveSick?: string;
+      leaveEmergency?: string;
+    }
   >({});
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Saved credentials viewer (Super Admin only)
+  const [creds, setCreds] = useState<{
+    employeeCode: string;
+    username: string;
+    email: string;
+    savedPassword: string | null;
+  } | null>(null);
+  const [showCredPw, setShowCredPw] = useState(false);
+  const [loadingCreds, setLoadingCreds] = useState(false);
 
   // Upload doc modal
   const [docOpen, setDocOpen] = useState(false);
@@ -166,7 +190,26 @@ export default function EmployeeDetailPage() {
       setEmployee(empRes.data.employee);
       setStructures(empRes.data.salaryStructures);
       setDocuments(docRes.data);
-      setEditForm({ ...empRes.data.employee, reason: "" });
+      setEditForm({
+        ...empRes.data.employee,
+        leaveCasual:
+          empRes.data.employee.leaveQuota?.casual !== null &&
+          empRes.data.employee.leaveQuota?.casual !== undefined
+            ? String(empRes.data.employee.leaveQuota.casual)
+            : "",
+        leaveSick:
+          empRes.data.employee.leaveQuota?.sick !== null &&
+          empRes.data.employee.leaveQuota?.sick !== undefined
+            ? String(empRes.data.employee.leaveQuota.sick)
+            : "",
+        leaveEmergency:
+          empRes.data.employee.leaveQuota?.emergency !== null &&
+          empRes.data.employee.leaveQuota?.emergency !== undefined
+            ? String(empRes.data.employee.leaveQuota.emergency)
+            : "",
+        newPassword: "",
+        reason: "",
+      });
       setSalForm({
         effectiveFrom: new Date().toISOString().slice(0, 10),
         monthlyFixedSalary: String(empRes.data.employee.monthlyFixedSalary),
@@ -220,16 +263,56 @@ export default function EmployeeDetailPage() {
           panNumber: editForm.panNumber,
           bankAccountNumber: editForm.bankAccountNumber,
           bankIfsc: editForm.bankIfsc,
+          leaveQuota: {
+            casual:
+              editForm.leaveCasual !== undefined && editForm.leaveCasual !== ""
+                ? Number(editForm.leaveCasual)
+                : null,
+            sick:
+              editForm.leaveSick !== undefined && editForm.leaveSick !== ""
+                ? Number(editForm.leaveSick)
+                : null,
+            emergency:
+              editForm.leaveEmergency !== undefined && editForm.leaveEmergency !== ""
+                ? Number(editForm.leaveEmergency)
+                : null,
+          },
           ...(editForm.newPassword?.trim() ? { newPassword: editForm.newPassword.trim() } : {}),
           reason: editForm.reason || "Admin profile update",
         }),
       });
       toast.success("Employee profile updated");
+      if (editForm.newPassword?.trim()) {
+        setCreds(null);
+        setShowCredPw(false);
+      }
       loadAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Update failed");
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleRevealCreds = async () => {
+    if (creds) {
+      setShowCredPw((v) => !v);
+      return;
+    }
+    setLoadingCreds(true);
+    try {
+      const res = await apiFetch<{
+        employeeCode: string;
+        username: string;
+        email: string;
+        savedPassword: string | null;
+      }>(`/api/employees/${id}/credentials`);
+      setCreds(res.data);
+      setShowCredPw(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load credentials");
+    } finally {
+      setLoadingCreds(false);
     }
   };
 
@@ -679,8 +762,106 @@ export default function EmployeeDetailPage() {
 
               <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
                 <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
-                  Banking, Login Reset & Audit
+                  Annual Leave / Holiday Quota (Per Employee)
                 </legend>
+                <p className="sm:col-span-2 lg:col-span-3 text-xs text-slate-500">
+                  Control exactly how many paid leaves/holidays this employee can take per year. Leave blank to use company default, or enter <strong>0</strong> for no paid leaves.
+                </p>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-lc">Casual Leaves / Year</Label>
+                  <Input
+                    id="ed-lc"
+                    type="number"
+                    min="0"
+                    max="365"
+                    placeholder="Company default"
+                    value={editForm.leaveCasual ?? ""}
+                    onChange={(e) => setEditForm({ ...editForm, leaveCasual: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-ls">Sick Leaves / Year</Label>
+                  <Input
+                    id="ed-ls"
+                    type="number"
+                    min="0"
+                    max="365"
+                    placeholder="Company default"
+                    value={editForm.leaveSick ?? ""}
+                    onChange={(e) => setEditForm({ ...editForm, leaveSick: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-le">Emergency Leaves / Year</Label>
+                  <Input
+                    id="ed-le"
+                    type="number"
+                    min="0"
+                    max="365"
+                    placeholder="Company default"
+                    value={editForm.leaveEmergency ?? ""}
+                    onChange={(e) => setEditForm({ ...editForm, leaveEmergency: e.target.value })}
+                  />
+                </div>
+              </fieldset>
+
+              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
+                <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
+                  Login Credentials, Banking & Audit
+                </legend>
+                <div className="sm:col-span-2 lg:col-span-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-[#0B1E3D] flex items-center gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5 text-sky-600" /> Saved Employee Login (Encrypted)
+                    </p>
+                    <p className="text-slate-700">
+                      ID: <strong className="font-mono">{employee.employeeCode}</strong> • Email:{" "}
+                      <strong>{employee.email}</strong> • Password:{" "}
+                      {creds ? (
+                        creds.savedPassword ? (
+                          <code className="rounded bg-white px-2 py-0.5 font-mono font-semibold border border-sky-200">
+                            {showCredPw ? creds.savedPassword : "••••••••••"}
+                          </code>
+                        ) : (
+                          <span className="text-amber-700">Not saved yet — set a password below</span>
+                        )
+                      ) : (
+                        <span className="text-slate-500">••••••••••</span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRevealCreds}
+                      disabled={loadingCreds}
+                    >
+                      {loadingCreds ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : showCredPw && creds?.savedPassword ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                      {showCredPw && creds ? "Hide" : "Show Password"}
+                    </Button>
+                    {creds?.savedPassword ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(
+                            `ID: ${creds.employeeCode}\nEmail: ${creds.email}\nPassword: ${creds.savedPassword}`
+                          );
+                          toast.success("Credentials copied");
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" /> Copy
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
                 <div className="space-y-1">
                   <Label htmlFor="ed-pan">PAN Number</Label>
                   <Input

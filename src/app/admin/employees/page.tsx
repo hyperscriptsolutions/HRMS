@@ -18,6 +18,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  KeyRound,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, LoadingState, EmptyState, ErrorBanner } from "@/components/ui/feedback";
@@ -85,6 +87,9 @@ const INITIAL_FORM = {
   bankAccountNumber: "",
   bankIfsc: "",
   panNumber: "",
+  leaveCasual: "",
+  leaveSick: "",
+  leaveEmergency: "",
   initialPassword: "",
 };
 
@@ -102,6 +107,15 @@ export default function AdminEmployeesPage() {
   const [showOptionalSalary, setShowOptionalSalary] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string>("");
+  const [credModal, setCredModal] = useState<{
+    employeeCode: string;
+    fullName: string;
+    username: string;
+    email: string;
+    savedPassword: string | null;
+  } | null>(null);
+  const [credLoading, setCredLoading] = useState(false);
+  const [showCredPw, setShowCredPw] = useState(false);
   const [createdCreds, setCreatedCreds] = useState<{
     employeeCode: string;
     fullName: string;
@@ -154,10 +168,31 @@ export default function AdminEmployeesPage() {
     setPhotoPreview("");
   };
 
+  const openCredentials = async (empId: string) => {
+    setCredLoading(true);
+    setShowCredPw(false);
+    try {
+      const res = await apiFetch<{
+        employeeCode: string;
+        fullName: string;
+        username: string;
+        email: string;
+        savedPassword: string | null;
+      }>(`/api/employees/${empId}/credentials`);
+      setCredModal(res.data);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load credentials.");
+    } finally {
+      setCredLoading(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const hasAnyQuota =
+        form.leaveCasual !== "" || form.leaveSick !== "" || form.leaveEmergency !== "";
       const payload = {
         ...form,
         monthlyFixedSalary: Number(form.monthlyFixedSalary) || 0,
@@ -166,6 +201,13 @@ export default function AdminEmployeesPage() {
         otherAllowances: form.otherAllowances ? Number(form.otherAllowances) : 0,
         incentives: form.incentives ? Number(form.incentives) : 0,
         overtimeRate: form.overtimeRate ? Number(form.overtimeRate) : 0,
+        leaveQuota: hasAnyQuota
+          ? {
+              casual: form.leaveCasual !== "" ? Number(form.leaveCasual) : null,
+              sick: form.leaveSick !== "" ? Number(form.leaveSick) : null,
+              emergency: form.leaveEmergency !== "" ? Number(form.leaveEmergency) : null,
+            }
+          : undefined,
         initialPassword: form.initialPassword.trim() || undefined,
       };
       const res = await apiFetch<{
@@ -363,6 +405,15 @@ export default function AdminEmployeesPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openCredentials(emp._id)}
+                          disabled={credLoading}
+                          title="View saved login ID & password"
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-sky-700" /> Login
+                        </Button>
                         <Button asChild variant="primary" size="sm">
                           <Link href={`/admin/employees/${emp._id}`}>
                             <Pencil className="h-3.5 w-3.5" /> Edit
@@ -749,6 +800,50 @@ export default function AdminEmployeesPage() {
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
+                  <p className="text-xs font-semibold text-slate-700">
+                    Annual Leave / Holiday Allowance (optional — leave blank for company default, or enter 0)
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="f-lc">Casual / yr</Label>
+                      <Input
+                        id="f-lc"
+                        type="number"
+                        min="0"
+                        max="365"
+                        placeholder="Default"
+                        value={form.leaveCasual}
+                        onChange={(e) => setForm({ ...form, leaveCasual: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="f-ls">Sick / yr</Label>
+                      <Input
+                        id="f-ls"
+                        type="number"
+                        min="0"
+                        max="365"
+                        placeholder="Default"
+                        value={form.leaveSick}
+                        onChange={(e) => setForm({ ...form, leaveSick: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="f-le">Emergency / yr</Label>
+                      <Input
+                        id="f-le"
+                        type="number"
+                        min="0"
+                        max="365"
+                        placeholder="Default"
+                        value={form.leaveEmergency}
+                        onChange={(e) => setForm({ ...form, leaveEmergency: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
                   <Label htmlFor="f-pw">Initial Password (optional — auto-generated if blank)</Label>
                   <Input
                     id="f-pw"
@@ -825,6 +920,68 @@ export default function AdminEmployeesPage() {
             ) : null}
             <Button variant="primary" onClick={() => setCreatedCreds(null)}>
               Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Saved Credentials Modal (Admin only, encrypted at rest) */}
+      <Dialog open={!!credModal} onOpenChange={() => setCredModal(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Employee Login Credentials</DialogTitle>
+            <DialogDescription>
+              Saved securely (AES-256-GCM encrypted) for {credModal?.fullName}. Only Super Admin can view this.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">Employee ID</span>
+              <strong className="font-mono text-[#0B1E3D]">{credModal?.employeeCode}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">Login Email</span>
+              <strong className="text-slate-900">{credModal?.email}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+              <span className="text-slate-500">Saved Password</span>
+              {credModal?.savedPassword ? (
+                <div className="flex items-center gap-2">
+                  <code className="rounded bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-900 border border-slate-200">
+                    {showCredPw ? credModal.savedPassword : "••••••••••"}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => setShowCredPw((v) => !v)}
+                    aria-label={showCredPw ? "Hide password" : "Show password"}
+                    className="rounded p-1 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                  >
+                    {showCredPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-amber-700">
+                  Not saved yet — reset password in Edit Employee
+                </span>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            {credModal?.savedPassword ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  navigator.clipboard.writeText(
+                    `ID: ${credModal.employeeCode}\nEmail: ${credModal.email}\nPassword: ${credModal.savedPassword}`
+                  );
+                  toast.success("Credentials copied to clipboard");
+                }}
+              >
+                <Copy className="h-4 w-4" /> Copy Credentials
+              </Button>
+            ) : null}
+            <Button variant="primary" onClick={() => setCredModal(null)}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

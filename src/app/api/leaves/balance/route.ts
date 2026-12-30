@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { connectDB } from "@/lib/db";
 import { LeaveRequest } from "@/models/LeaveRequest";
+import { Employee } from "@/models/Employee";
 import { assertSelfOrAdmin, requireAuth } from "@/lib/auth";
 import { getCompanySettings } from "@/lib/settings";
 import { dayjs } from "@/lib/format";
@@ -25,7 +26,14 @@ export async function GET(req: NextRequest) {
     assertObjectId(targetEmpId, "employee ID");
     assertSelfOrAdmin(user, targetEmpId);
 
-    const settings = await getCompanySettings();
+    const [settings, emp] = await Promise.all([
+      getCompanySettings(),
+      Employee.findById(targetEmpId).select("leaveQuota").lean(),
+    ]);
+    const casualTotal = emp?.leaveQuota?.casual ?? settings.leavePolicy.annualCasualLeaves;
+    const sickTotal = emp?.leaveQuota?.sick ?? settings.leavePolicy.annualSickLeaves;
+    const emergencyTotal = emp?.leaveQuota?.emergency ?? settings.leavePolicy.annualEmergencyLeaves;
+
     const approved = await LeaveRequest.find({
       employee: targetEmpId,
       status: "approved",
@@ -41,23 +49,23 @@ export async function GET(req: NextRequest) {
       {
         type: "casual",
         label: "Casual Leave",
-        total: settings.leavePolicy.annualCasualLeaves,
+        total: casualTotal,
         used: used.casual,
-        remaining: Math.max(0, settings.leavePolicy.annualCasualLeaves - used.casual),
+        remaining: Math.max(0, casualTotal - used.casual),
       },
       {
         type: "sick",
         label: "Sick Leave",
-        total: settings.leavePolicy.annualSickLeaves,
+        total: sickTotal,
         used: used.sick,
-        remaining: Math.max(0, settings.leavePolicy.annualSickLeaves - used.sick),
+        remaining: Math.max(0, sickTotal - used.sick),
       },
       {
         type: "emergency",
         label: "Emergency Leave",
-        total: settings.leavePolicy.annualEmergencyLeaves,
+        total: emergencyTotal,
         used: used.emergency,
-        remaining: Math.max(0, settings.leavePolicy.annualEmergencyLeaves - used.emergency),
+        remaining: Math.max(0, emergencyTotal - used.emergency),
       },
       {
         type: "unpaid",
