@@ -71,6 +71,7 @@ export const ATTENDANCE_STATUS_META: Record<
 };
 
 export const LEAVE_TYPE_LABELS: Record<string, string> = {
+  paid: "Paid Leave",
   casual: "Casual Leave",
   sick: "Sick Leave",
   emergency: "Emergency Leave",

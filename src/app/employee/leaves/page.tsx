@@ -65,7 +65,7 @@ export default function EmployeeLeavesPage() {
   const [saving, setSaving] = useState(false);
 
   const [lvForm, setLvForm] = useState({
-    leaveType: "casual",
+    leaveType: "paid",
     startDate: todayISO(),
     endDate: todayISO(),
     reason: "",
@@ -110,7 +110,7 @@ export default function EmployeeLeavesPage() {
       await apiFetch("/api/leaves", { method: "POST", body: JSON.stringify(lvForm) });
       toast.success("Leave request submitted for HR approval.");
       setLeaveOpen(false);
-      setLvForm({ leaveType: "casual", startDate: todayISO(), endDate: todayISO(), reason: "" });
+      setLvForm({ leaveType: "paid", startDate: todayISO(), endDate: todayISO(), reason: "" });
       load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit leave.");
@@ -152,7 +152,7 @@ export default function EmployeeLeavesPage() {
     <div className="space-y-6">
       <PageHeader
         title="My Leaves & Short Leaves"
-        description="Apply for full-day or short leaves, check annual balances, and track HR approval status."
+        description="Apply for full-day or short leaves, check monthly balances, and track HR approval status."
         actions={
           <>
             <Button variant="outline" onClick={() => setSlOpen(true)}>
@@ -171,8 +171,8 @@ export default function EmployeeLeavesPage() {
         <ErrorBanner message={error} onRetry={load} />
       ) : (
         <>
-          {/* Annual Leave Balance Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Monthly Leave Balance Cards */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {balances.map((b) => (
               <Card key={b.type} className="p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -181,7 +181,7 @@ export default function EmployeeLeavesPage() {
                 <p className="mt-1.5 text-2xl font-bold text-[#0B1E3D]">
                   {b.remaining !== null ? `${b.remaining}` : b.used}
                   <span className="ml-1 text-xs font-normal text-slate-500">
-                    {b.remaining !== null ? `/ ${b.total} left` : "used this year"}
+                    {b.remaining !== null ? `/ ${b.total} left this month` : "used this month"}
                   </span>
                 </p>
               </Card>
@@ -313,6 +313,7 @@ export default function EmployeeLeavesPage() {
                 value={lvForm.leaveType}
                 onChange={(e) => setLvForm({ ...lvForm, leaveType: e.target.value })}
               >
+                <option value="paid">Paid Leave</option>
                 <option value="casual">Casual Leave</option>
                 <option value="sick">Sick Leave</option>
                 <option value="emergency">Emergency Leave</option>

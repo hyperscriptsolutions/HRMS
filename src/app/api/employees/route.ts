@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
       aadhaarMasked: parsed.aadhaarMasked,
       leaveQuota: parsed.leaveQuota
         ? {
+            paid: parsed.leaveQuota.paid ?? null,
             casual: parsed.leaveQuota.casual ?? null,
             sick: parsed.leaveQuota.sick ?? null,
             emergency: parsed.leaveQuota.emergency ?? null,

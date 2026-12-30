@@ -41,6 +41,10 @@ interface CompanySettingsData {
     fixedDeductionAmount: number;
   };
   leavePolicy: {
+    monthlyPaidLeaves: number;
+    monthlyCasualLeaves: number;
+    monthlySickLeaves: number;
+    monthlyEmergencyLeaves: number;
     annualCasualLeaves: number;
     annualSickLeaves: number;
     annualEmergencyLeaves: number;
@@ -469,58 +473,80 @@ export default function AdminSettingsPage() {
 
               <div className="border-t border-slate-100 pt-4">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Annual Paid Leave Quotas
+                  Monthly Paid Leave Quotas (Default per employee)
                 </p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="lv-cas">Casual</Label>
+                    <Label htmlFor="lv-paid">Paid / mo</Label>
+                    <Input
+                      id="lv-paid"
+                      type="number"
+                      min="0"
+                      max="31"
+                      value={settings.leavePolicy.monthlyPaidLeaves ?? 1}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          leavePolicy: {
+                            ...settings.leavePolicy,
+                            monthlyPaidLeaves: Number(e.target.value),
+                          },
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="lv-cas">Casual / mo</Label>
                     <Input
                       id="lv-cas"
                       type="number"
                       min="0"
-                      value={settings.leavePolicy.annualCasualLeaves}
+                      max="31"
+                      value={settings.leavePolicy.monthlyCasualLeaves ?? 1}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
                           leavePolicy: {
                             ...settings.leavePolicy,
-                            annualCasualLeaves: Number(e.target.value),
+                            monthlyCasualLeaves: Number(e.target.value),
                           },
                         })
                       }
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="lv-sick">Sick</Label>
+                    <Label htmlFor="lv-sick">Sick / mo</Label>
                     <Input
                       id="lv-sick"
                       type="number"
                       min="0"
-                      value={settings.leavePolicy.annualSickLeaves}
+                      max="31"
+                      value={settings.leavePolicy.monthlySickLeaves ?? 1}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
                           leavePolicy: {
                             ...settings.leavePolicy,
-                            annualSickLeaves: Number(e.target.value),
+                            monthlySickLeaves: Number(e.target.value),
                           },
                         })
                       }
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="lv-emg">Emergency</Label>
+                    <Label htmlFor="lv-emg">Emergency / mo</Label>
                     <Input
                       id="lv-emg"
                       type="number"
                       min="0"
-                      value={settings.leavePolicy.annualEmergencyLeaves}
+                      max="31"
+                      value={settings.leavePolicy.monthlyEmergencyLeaves ?? 0}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
                           leavePolicy: {
                             ...settings.leavePolicy,
-                            annualEmergencyLeaves: Number(e.target.value),
+                            monthlyEmergencyLeaves: Number(e.target.value),
                           },
                         })
                       }

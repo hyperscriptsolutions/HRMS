@@ -24,7 +24,6 @@ export async function GET(req: NextRequest) {
 
     const today = todayISO();
     const month = currentMonthISO();
-    const year = String(dayjs().year());
 
     const [
       employee,
@@ -32,7 +31,7 @@ export async function GET(req: NextRequest) {
       monthAttendance,
       pendingLeaves,
       pendingShortLeaves,
-      approvedLeavesYear,
+      approvedLeavesMonth,
       latestSlip,
       currentPayroll,
       documentsCount,
@@ -51,7 +50,7 @@ export async function GET(req: NextRequest) {
       LeaveRequest.find({
         employee: user.employeeId,
         status: "approved",
-        startDate: new RegExp(`^${year}-`),
+        startDate: new RegExp(`^${month}-`),
       }).lean(),
       SalarySlip.findOne({ employee: user.employeeId, isVisibleToEmployee: true })
         .sort({ month: -1, generatedAt: -1 })
@@ -83,13 +82,16 @@ export async function GET(req: NextRequest) {
     const attendancePct =
       totalMarked > 0 ? roundMoney(((present + shortLeave + halfDay * 0.5) / totalMarked) * 100) : 0;
 
-    const usedCasual = approvedLeavesYear
+    const usedPaid = approvedLeavesMonth
+      .filter((l) => l.leaveType === "paid")
+      .reduce((s, l) => s + l.numberOfDays, 0);
+    const usedCasual = approvedLeavesMonth
       .filter((l) => l.leaveType === "casual")
       .reduce((s, l) => s + l.numberOfDays, 0);
-    const usedSick = approvedLeavesYear
+    const usedSick = approvedLeavesMonth
       .filter((l) => l.leaveType === "sick")
       .reduce((s, l) => s + l.numberOfDays, 0);
-    const usedEmergency = approvedLeavesYear
+    const usedEmergency = approvedLeavesMonth
       .filter((l) => l.leaveType === "emergency")
       .reduce((s, l) => s + l.numberOfDays, 0);
 
@@ -99,10 +101,11 @@ export async function GET(req: NextRequest) {
         (employee?.department && a.targetDepartments.includes(employee.department))
     );
 
-    const casualTotal = employee?.leaveQuota?.casual ?? settings.leavePolicy.annualCasualLeaves;
-    const sickTotal = employee?.leaveQuota?.sick ?? settings.leavePolicy.annualSickLeaves;
+    const paidTotal = employee?.leaveQuota?.paid ?? settings.leavePolicy.monthlyPaidLeaves ?? 1;
+    const casualTotal = employee?.leaveQuota?.casual ?? settings.leavePolicy.monthlyCasualLeaves ?? 1;
+    const sickTotal = employee?.leaveQuota?.sick ?? settings.leavePolicy.monthlySickLeaves ?? 1;
     const emergencyTotal =
-      employee?.leaveQuota?.emergency ?? settings.leavePolicy.annualEmergencyLeaves;
+      employee?.leaveQuota?.emergency ?? settings.leavePolicy.monthlyEmergencyLeaves ?? 0;
 
     return ok({
       today,
@@ -127,6 +130,10 @@ export async function GET(req: NextRequest) {
         attendancePercentage: Math.min(100, attendancePct),
       },
       leaveBalance: {
+        paid: {
+          total: paidTotal,
+          remaining: Math.max(0, paidTotal - usedPaid),
+        },
         casual: {
           total: casualTotal,
           remaining: Math.max(0, casualTotal - usedCasual),

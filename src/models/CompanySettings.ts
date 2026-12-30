@@ -33,6 +33,10 @@ export interface ICompanySettings extends Document {
     fixedDeductionAmount: number;
   };
   leavePolicy: {
+    monthlyPaidLeaves: number;
+    monthlyCasualLeaves: number;
+    monthlySickLeaves: number;
+    monthlyEmergencyLeaves: number;
     annualCasualLeaves: number;
     annualSickLeaves: number;
     annualEmergencyLeaves: number;
@@ -94,10 +98,14 @@ const CompanySettingsSchema = new Schema<ICompanySettings>(
       fixedDeductionAmount: { type: Number, default: 300, min: 0 },
     },
     leavePolicy: {
+      monthlyPaidLeaves: { type: Number, default: 1, min: 0 },
+      monthlyCasualLeaves: { type: Number, default: 1, min: 0 },
+      monthlySickLeaves: { type: Number, default: 1, min: 0 },
+      monthlyEmergencyLeaves: { type: Number, default: 0, min: 0 },
       annualCasualLeaves: { type: Number, default: 12, min: 0 },
       annualSickLeaves: { type: Number, default: 8, min: 0 },
       annualEmergencyLeaves: { type: Number, default: 4, min: 0 },
-      paidLeaveTypes: { type: [String], default: ["casual", "sick", "emergency"] },
+      paidLeaveTypes: { type: [String], default: ["paid", "casual", "sick", "emergency"] },
     },
     payrollPolicy: {
       salaryDivisorMode: {

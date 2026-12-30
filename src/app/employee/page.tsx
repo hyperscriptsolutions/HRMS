@@ -49,6 +49,7 @@ interface EmployeeDashData {
     attendancePercentage: number;
   };
   leaveBalance: {
+    paid: { total: number; remaining: number };
     casual: { total: number; remaining: number };
     sick: { total: number; remaining: number };
     emergency: { total: number; remaining: number };
@@ -97,6 +98,7 @@ export default function EmployeeDashboardPage() {
 
   const todayMeta = data.todayAttendance ? ATTENDANCE_STATUS_META[data.todayAttendance.status] : null;
   const totalBalance =
+    (data.leaveBalance.paid?.remaining ?? 0) +
     data.leaveBalance.casual.remaining +
     data.leaveBalance.sick.remaining +
     data.leaveBalance.emergency.remaining;
@@ -135,9 +137,9 @@ export default function EmployeeDashboardPage() {
           accent="cyan"
         />
         <StatCard
-          label="Leave Balance"
+          label="Monthly Leave Balance"
           value={`${totalBalance} days`}
-          sublabel={`CL ${data.leaveBalance.casual.remaining} • SL ${data.leaveBalance.sick.remaining} • EL ${data.leaveBalance.emergency.remaining}`}
+          sublabel={`PL ${data.leaveBalance.paid?.remaining ?? 0} • CL ${data.leaveBalance.casual.remaining} • SL ${data.leaveBalance.sick.remaining} • EL ${data.leaveBalance.emergency.remaining}`}
           icon={<CalendarOff className="h-5 w-5" />}
           accent="indigo"
         />

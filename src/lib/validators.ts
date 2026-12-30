@@ -55,9 +55,10 @@ export const createEmployeeSchema = z.object({
   aadhaarMasked: z.string().max(20).optional().default(""),
   leaveQuota: z
     .object({
-      casual: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
-      sick: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
-      emergency: z.union([z.coerce.number().min(0).max(365), z.null()]).optional(),
+      paid: z.union([z.coerce.number().min(0).max(31), z.null()]).optional(),
+      casual: z.union([z.coerce.number().min(0).max(31), z.null()]).optional(),
+      sick: z.union([z.coerce.number().min(0).max(31), z.null()]).optional(),
+      emergency: z.union([z.coerce.number().min(0).max(31), z.null()]).optional(),
     })
     .optional(),
   initialPassword: z.string().min(8, "Password must be at least 8 characters").optional(),
@@ -103,7 +104,7 @@ export const attendanceEntrySchema = z.object({
 });
 
 export const leaveRequestSchema = z.object({
-  leaveType: z.enum(["casual", "sick", "emergency", "unpaid", "other"]),
+  leaveType: z.enum(["paid", "casual", "sick", "emergency", "unpaid", "other"]),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   reason: z.string().min(3, "Please provide a reason").max(600),

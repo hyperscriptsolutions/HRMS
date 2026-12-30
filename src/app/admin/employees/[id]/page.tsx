@@ -78,6 +78,7 @@ interface EmployeeDetail {
   bankAccountNumber: string;
   bankIfsc: string;
   leaveQuota?: {
+    paid?: number | null;
     casual?: number | null;
     sick?: number | null;
     emergency?: number | null;
@@ -135,6 +136,7 @@ export default function EmployeeDetailPage() {
     Partial<EmployeeDetail> & {
       reason?: string;
       newPassword?: string;
+      leavePaid?: string;
       leaveCasual?: string;
       leaveSick?: string;
       leaveEmergency?: string;
@@ -192,6 +194,11 @@ export default function EmployeeDetailPage() {
       setDocuments(docRes.data);
       setEditForm({
         ...empRes.data.employee,
+        leavePaid:
+          empRes.data.employee.leaveQuota?.paid !== null &&
+          empRes.data.employee.leaveQuota?.paid !== undefined
+            ? String(empRes.data.employee.leaveQuota.paid)
+            : "",
         leaveCasual:
           empRes.data.employee.leaveQuota?.casual !== null &&
           empRes.data.employee.leaveQuota?.casual !== undefined
@@ -264,6 +271,10 @@ export default function EmployeeDetailPage() {
           bankAccountNumber: editForm.bankAccountNumber,
           bankIfsc: editForm.bankIfsc,
           leaveQuota: {
+            paid:
+              editForm.leavePaid !== undefined && editForm.leavePaid !== ""
+                ? Number(editForm.leavePaid)
+                : null,
             casual:
               editForm.leaveCasual !== undefined && editForm.leaveCasual !== ""
                 ? Number(editForm.leaveCasual)
@@ -760,44 +771,56 @@ export default function EmployeeDetailPage() {
                 </div>
               </fieldset>
 
-              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 rounded-xl border border-slate-200 p-4">
+              <fieldset className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-slate-200 p-4">
                 <legend className="px-2 text-xs font-bold uppercase tracking-wider text-sky-700">
-                  Annual Leave / Holiday Quota (Per Employee)
+                  Monthly Leave / Holiday Quota (Per Employee)
                 </legend>
-                <p className="sm:col-span-2 lg:col-span-3 text-xs text-slate-500">
-                  Control exactly how many paid leaves/holidays this employee can take per year. Leave blank to use company default, or enter <strong>0</strong> for no paid leaves.
+                <p className="sm:col-span-2 lg:col-span-4 text-xs text-slate-500">
+                  Control exactly how many paid leaves/holidays this employee can take <strong>per month</strong>. Leave blank to use company default, or enter <strong>0</strong> for none.
                 </p>
                 <div className="space-y-1">
-                  <Label htmlFor="ed-lc">Casual Leaves / Year</Label>
+                  <Label htmlFor="ed-lp">Paid Leaves / Month</Label>
+                  <Input
+                    id="ed-lp"
+                    type="number"
+                    min="0"
+                    max="31"
+                    placeholder="Company default"
+                    value={editForm.leavePaid ?? ""}
+                    onChange={(e) => setEditForm({ ...editForm, leavePaid: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="ed-lc">Casual Leaves / Month</Label>
                   <Input
                     id="ed-lc"
                     type="number"
                     min="0"
-                    max="365"
+                    max="31"
                     placeholder="Company default"
                     value={editForm.leaveCasual ?? ""}
                     onChange={(e) => setEditForm({ ...editForm, leaveCasual: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="ed-ls">Sick Leaves / Year</Label>
+                  <Label htmlFor="ed-ls">Sick Leaves / Month</Label>
                   <Input
                     id="ed-ls"
                     type="number"
                     min="0"
-                    max="365"
+                    max="31"
                     placeholder="Company default"
                     value={editForm.leaveSick ?? ""}
                     onChange={(e) => setEditForm({ ...editForm, leaveSick: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="ed-le">Emergency Leaves / Year</Label>
+                  <Label htmlFor="ed-le">Emergency Leaves / Month</Label>
                   <Input
                     id="ed-le"
                     type="number"
                     min="0"
-                    max="365"
+                    max="31"
                     placeholder="Company default"
                     value={editForm.leaveEmergency ?? ""}
                     onChange={(e) => setEditForm({ ...editForm, leaveEmergency: e.target.value })}

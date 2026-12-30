@@ -95,8 +95,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const paidTypes = new Set(settings.leavePolicy.paidLeaveTypes || ["casual", "sick", "emergency"]);
-    const isPaid = parsed.leaveType !== "unpaid" && paidTypes.has(parsed.leaveType);
+    const paidTypes = new Set(
+      settings.leavePolicy.paidLeaveTypes || ["paid", "casual", "sick", "emergency"]
+    );
+    const isPaid =
+      parsed.leaveType === "paid" ||
+      (parsed.leaveType !== "unpaid" && paidTypes.has(parsed.leaveType));
 
     const leave = await LeaveRequest.create({
       employee: targetEmployeeId,

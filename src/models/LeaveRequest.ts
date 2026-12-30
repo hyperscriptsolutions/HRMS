@@ -1,6 +1,6 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
-export type LeaveType = "casual" | "sick" | "emergency" | "unpaid" | "other";
+export type LeaveType = "paid" | "casual" | "sick" | "emergency" | "unpaid" | "other";
 export type LeaveStatus = "pending" | "approved" | "rejected" | "cancelled";
 
 export interface ILeaveRequest extends Document {
@@ -26,7 +26,7 @@ const LeaveRequestSchema = new Schema<ILeaveRequest>(
     employee: { type: Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
     leaveType: {
       type: String,
-      enum: ["casual", "sick", "emergency", "unpaid", "other"],
+      enum: ["paid", "casual", "sick", "emergency", "unpaid", "other"],
       required: true,
     },
     startDate: { type: String, required: true, index: true },
