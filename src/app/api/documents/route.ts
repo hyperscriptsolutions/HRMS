@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
     if (!employee) throw new AppError("Employee not found.", 404, "NOT_FOUND");
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const saved = await savePrivateFile(buffer, employee.employeeCode, file.name);
+    const saved = await savePrivateFile(buffer, employee.employeeCode, file.name, file.type);
 
     const doc = await EmployeeDocument.create({
       employee: employee._id,

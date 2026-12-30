@@ -34,7 +34,7 @@ export async function PATCH(
       if (!employee) throw new AppError("Employee not found.", 404, "NOT_FOUND");
 
       const buffer = Buffer.from(await file.arrayBuffer());
-      const saved = await savePrivateFile(buffer, employee.employeeCode, file.name);
+      const saved = await savePrivateFile(buffer, employee.employeeCode, file.name, file.type);
 
       doc.previousVersions.push({
         version: doc.version,
@@ -47,6 +47,7 @@ export async function PATCH(
       });
       doc.version += 1;
       doc.storageKey = saved.storageKey;
+      doc.storageProvider = saved.provider;
       doc.originalFileName = file.name;
       doc.mimeType = file.type;
       doc.size = file.size;
@@ -115,7 +116,7 @@ export async function DELETE(
     // Optionally clean file from disk if hard delete requested
     const { searchParams } = new URL(req.url);
     if (searchParams.get("purge") === "true") {
-      await deletePrivateFile(doc.storageKey);
+      await deletePrivateFile(doc.storageKey, doc.storageProvider);
     }
 
     await recordAudit({

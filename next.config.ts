@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdfkit", "exceljs", "mongoose", "bcryptjs"],
+  serverExternalPackages: ["pdfkit", "exceljs", "mongoose", "bcryptjs", "cloudinary"],
   images: {
     unoptimized: true,
   },

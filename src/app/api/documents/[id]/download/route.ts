@@ -60,7 +60,7 @@ export async function GET(
       );
     }
 
-    const buffer = await readPrivateFile(doc.storageKey);
+    const buffer = await readPrivateFile(doc.storageKey, doc.storageProvider);
 
     await recordAudit({
       actor: user,

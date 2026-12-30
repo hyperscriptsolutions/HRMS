@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { Download, FileText, ExternalLink, Lock } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Download, FileText, ExternalLink, Lock, AlertCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,12 @@ export function DocumentPreviewModal({
   doc: PreviewDocState | null;
   onClose: () => void;
 }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [doc?.id, doc?.viewUrl]);
+
   if (!doc) return null;
 
   const isImage = doc.mimeType.startsWith("image/");
@@ -56,12 +62,27 @@ export function DocumentPreviewModal({
 
         <div className="rounded-xl border border-slate-200 bg-slate-100 overflow-hidden min-h-[360px] flex items-center justify-center">
           {isImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={doc.viewUrl}
-              alt={doc.name}
-              className="max-h-[65vh] w-auto object-contain"
-            />
+            imgError ? (
+              <div className="p-8 text-center space-y-2 max-w-md">
+                <AlertCircle className="h-10 w-10 text-amber-600 mx-auto" />
+                <p className="text-sm font-semibold text-slate-900">
+                  File could not be loaded
+                </p>
+                <p className="text-xs text-slate-600">
+                  If this document was uploaded before persistent cloud storage was enabled, the
+                  original file is no longer on the server. Please ask HR to re-upload it once from{" "}
+                  <strong>Admin → Documents</strong>.
+                </p>
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={doc.viewUrl}
+                alt={doc.name}
+                onError={() => setImgError(true)}
+                className="max-h-[65vh] w-auto object-contain"
+              />
+            )
           ) : isPdf || isText ? (
             <iframe
               src={doc.viewUrl}

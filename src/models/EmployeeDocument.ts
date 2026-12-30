@@ -30,7 +30,7 @@ export interface IEmployeeDocument extends Document {
   category: DocumentCategory;
   originalFileName: string;
   storageKey: string;
-  storageProvider: "local" | "s3";
+  storageProvider: "cloudinary" | "gridfs" | "local" | "s3";
   mimeType: string;
   size: number;
   uploadedBy: mongoose.Types.ObjectId;
@@ -81,7 +81,11 @@ const EmployeeDocumentSchema = new Schema<IEmployeeDocument>(
     },
     originalFileName: { type: String, required: true },
     storageKey: { type: String, required: true, unique: true },
-    storageProvider: { type: String, enum: ["local", "s3"], default: "local" },
+    storageProvider: {
+      type: String,
+      enum: ["cloudinary", "gridfs", "local", "s3"],
+      default: "cloudinary",
+    },
     mimeType: { type: String, required: true },
     size: { type: Number, required: true, min: 0 },
     uploadedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },

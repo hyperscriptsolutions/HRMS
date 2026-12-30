@@ -1,8 +1,14 @@
 import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
+import { Readable } from "stream";
+import mongoose from "mongoose";
+import { v2 as cloudinary } from "cloudinary";
+import { connectDB } from "./db";
 import { AppError } from "./errors";
 import { safeFileName } from "./utils";
+
+export type StorageProvider = "cloudinary" | "gridfs" | "local" | "s3";
 
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
@@ -17,6 +23,24 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const GRIDFS_BUCKET_NAME = "private_files";
+
+function isCloudinaryConfigured(): boolean {
+  return Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET
+  );
+}
+
+function configureCloudinary() {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+}
 
 function getStorageDir(): string {
   const configured = process.env.LOCAL_STORAGE_DIR || "./storage/private";
@@ -29,6 +53,15 @@ function getSigningSecret(): string {
     process.env.SESSION_SECRET ||
     "dev-doc-signing-secret"
   );
+}
+
+async function getGridFSBucket() {
+  await connectDB();
+  const db = mongoose.connection.db;
+  if (!db) {
+    throw new AppError("Database connection is not ready.", 500, "DB_NOT_READY");
+  }
+  return new mongoose.mongo.GridFSBucket(db, { bucketName: GRIDFS_BUCKET_NAME });
 }
 
 export function validateUploadFile(file: File) {
@@ -47,32 +80,156 @@ export function validateUploadFile(file: File) {
   }
 }
 
+/**
+ * Storage key encoding for Cloudinary:
+ *   `${resourceType}::${format}::${publicId}`
+ * Non-image files use resource_type="raw" so PDFs/DOCX/TXT always stream exact original bytes.
+ */
+function encodeCloudinaryKey(resourceType: "image" | "raw", format: string, publicId: string) {
+  return `${resourceType}::${format}::${publicId}`;
+}
+
+function decodeCloudinaryKey(storageKey: string): {
+  resourceType: "image" | "raw";
+  format: string;
+  publicId: string;
+} {
+  const parts = storageKey.split("::");
+  if (parts.length === 3) {
+    return {
+      resourceType: parts[0] === "image" ? "image" : "raw",
+      format: parts[1],
+      publicId: parts[2],
+    };
+  }
+  return { resourceType: "raw", format: "", publicId: storageKey };
+}
+
+/**
+ * Saves a private file permanently:
+ * - Uses Cloudinary (type: "authenticated") when CLOUDINARY_* env vars are configured.
+ * - Falls back to MongoDB GridFS otherwise.
+ */
 export async function savePrivateFile(
   buffer: Buffer,
   employeeCode: string,
-  originalName: string
-): Promise<{ storageKey: string; provider: "local" | "s3" }> {
-  const dir = getStorageDir();
+  originalName: string,
+  mimeType = "application/octet-stream"
+): Promise<{ storageKey: string; provider: StorageProvider }> {
   const safeCode = safeFileName(employeeCode);
-  const uniqueName = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}-${safeFileName(originalName)}`;
-  const storageKey = `${safeCode}/${uniqueName}`;
-  const fullPath = path.resolve(dir, storageKey);
+  const cleanedName = safeFileName(originalName);
+  const uniquePrefix = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}`;
 
-  // Prevent path traversal
-  if (!fullPath.startsWith(path.resolve(dir))) {
-    throw new AppError("Invalid storage path.", 400, "INVALID_PATH");
+  if (isCloudinaryConfigured()) {
+    configureCloudinary();
+    const isImage = mimeType.startsWith("image/");
+    const resourceType: "image" | "raw" = isImage ? "image" : "raw";
+    const ext = path.extname(cleanedName).replace(".", "").toLowerCase();
+    const baseName = path.basename(cleanedName, path.extname(cleanedName));
+    const folder = `hyperscript-hrms/${safeCode}`;
+    const publicId = isImage ? `${uniquePrefix}-${baseName}` : `${uniquePrefix}-${cleanedName}`;
+
+    const uploaded = await new Promise<{ public_id: string; format?: string }>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          public_id: publicId,
+          resource_type: resourceType,
+          type: "authenticated",
+          overwrite: false,
+        },
+        (err, res) => {
+          if (err || !res) return reject(err || new Error("Cloudinary upload failed."));
+          resolve({ public_id: res.public_id, format: res.format });
+        }
+      );
+      Readable.from(buffer).pipe(stream);
+    });
+
+    const format = isImage ? uploaded.format || ext || "jpg" : "";
+    return {
+      storageKey: encodeCloudinaryKey(resourceType, format, uploaded.public_id),
+      provider: "cloudinary",
+    };
   }
 
-  await fs.mkdir(path.dirname(fullPath), { recursive: true });
-  await fs.writeFile(fullPath, buffer);
+  // Fallback: MongoDB GridFS
+  const storageKey = `${safeCode}/${uniquePrefix}-${cleanedName}`;
+  const bucket = await getGridFSBucket();
+  await new Promise<void>((resolve, reject) => {
+    const uploadStream = bucket.openUploadStream(storageKey, {
+      metadata: { contentType: mimeType, employeeCode: safeCode, originalName },
+    });
+    uploadStream.on("error", reject);
+    uploadStream.on("finish", () => resolve());
+    Readable.from(buffer).pipe(uploadStream);
+  });
 
-  return { storageKey, provider: "local" };
+  return { storageKey, provider: "gridfs" };
 }
 
-export async function readPrivateFile(storageKey: string): Promise<Buffer> {
+export async function readPrivateFile(
+  storageKey: string,
+  provider?: StorageProvider
+): Promise<Buffer> {
+  // 1. Cloudinary private/authenticated fetch (server-side proxy — hides keys & preserves RBAC)
+  if (provider === "cloudinary" || (!provider && storageKey.includes("::"))) {
+    if (!isCloudinaryConfigured()) {
+      throw new AppError(
+        "Cloudinary environment variables are not configured on this server.",
+        500,
+        "STORAGE_NOT_CONFIGURED"
+      );
+    }
+    configureCloudinary();
+    const { resourceType, format, publicId } = decodeCloudinaryKey(storageKey);
+    const expiresAt = Math.floor(Date.now() / 1000) + 120;
+
+    // Generate short-lived signed API download URL for authenticated asset
+    const signedUrl = cloudinary.utils.private_download_url(publicId, format, {
+      resource_type: resourceType,
+      type: "authenticated",
+      expires_at: expiresAt,
+    });
+
+    const res = await fetch(signedUrl, { cache: "no-store" });
+    if (!res.ok) {
+      throw new AppError(
+        `Could not retrieve document from Cloudinary (${res.status}).`,
+        404,
+        "FILE_NOT_FOUND"
+      );
+    }
+    const arrayBuf = await res.arrayBuffer();
+    return Buffer.from(arrayBuf);
+  }
+
+  // 2. MongoDB GridFS
+  if (!provider || provider === "gridfs") {
+    try {
+      const bucket = await getGridFSBucket();
+      const files = await bucket.find({ filename: storageKey }).limit(1).toArray();
+      if (files.length > 0) {
+        const chunks: Buffer[] = [];
+        await new Promise<void>((resolve, reject) => {
+          const downloadStream = bucket.openDownloadStream(files[0]._id);
+          downloadStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+          downloadStream.on("error", reject);
+          downloadStream.on("end", () => resolve());
+        });
+        return Buffer.concat(chunks);
+      }
+      if (provider === "gridfs") {
+        throw new AppError("Document file could not be found in GridFS.", 404, "FILE_NOT_FOUND");
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+    }
+  }
+
+  // 3. Legacy local disk fallback
   const dir = getStorageDir();
   const fullPath = path.resolve(dir, storageKey);
-
   if (!fullPath.startsWith(path.resolve(dir))) {
     throw new AppError("Invalid storage path.", 403, "FORBIDDEN");
   }
@@ -80,11 +237,46 @@ export async function readPrivateFile(storageKey: string): Promise<Buffer> {
   try {
     return await fs.readFile(fullPath);
   } catch {
-    throw new AppError("Document file could not be found in private storage.", 404, "FILE_NOT_FOUND");
+    throw new AppError(
+      "Document file is no longer on the server (uploaded before cloud storage was enabled). Please re-upload it from Admin → Documents.",
+      404,
+      "FILE_NOT_FOUND"
+    );
   }
 }
 
-export async function deletePrivateFile(storageKey: string): Promise<void> {
+export async function deletePrivateFile(
+  storageKey: string,
+  provider?: StorageProvider
+): Promise<void> {
+  if (provider === "cloudinary" || storageKey.includes("::")) {
+    if (!isCloudinaryConfigured()) return;
+    configureCloudinary();
+    const { resourceType, publicId } = decodeCloudinaryKey(storageKey);
+    try {
+      await cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType,
+        type: "authenticated",
+      });
+    } catch {
+      // Ignore cleanup errors
+    }
+    return;
+  }
+
+  if (!provider || provider === "gridfs") {
+    try {
+      const bucket = await getGridFSBucket();
+      const files = await bucket.find({ filename: storageKey }).toArray();
+      for (const f of files) {
+        await bucket.delete(f._id);
+      }
+      if (provider === "gridfs") return;
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+
   const dir = getStorageDir();
   const fullPath = path.resolve(dir, storageKey);
   if (!fullPath.startsWith(path.resolve(dir))) return;

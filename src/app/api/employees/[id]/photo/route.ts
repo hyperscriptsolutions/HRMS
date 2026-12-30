@@ -28,15 +28,21 @@ export async function GET(
     // Stored privately using storageKey encoded in query param? No — extract key from our private convention:
     // Format stored in EmployeeDocument or profilePhotoUrl. Let's read key from query or metadata:
     const stored = employee.profilePhotoUrl;
-    if (!stored.startsWith("private:")) {
+    if (
+      !stored.startsWith("private:") &&
+      !stored.startsWith("gridfs:") &&
+      !stored.startsWith("cloudinary:")
+    ) {
       // External URL fallback if ever used
       return NextResponse.redirect(stored);
     }
 
-    const [, mimeType, storageKey] = stored.split("|");
+    const [prefix, mimeType, storageKey] = stored.split("|");
     if (!storageKey) throw new AppError("Photo missing.", 404, "NOT_FOUND");
 
-    const buffer = await readPrivateFile(storageKey);
+    const provider =
+      prefix === "cloudinary:" ? "cloudinary" : prefix === "gridfs:" ? "gridfs" : "local";
+    const buffer = await readPrivateFile(storageKey, provider);
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
@@ -77,14 +83,28 @@ export async function POST(
     if (!employee) throw new AppError("Employee not found.", 404, "NOT_FOUND");
 
     const oldStored = employee.profilePhotoUrl;
-    if (oldStored?.startsWith("private:")) {
-      const oldKey = oldStored.split("|")[2];
-      if (oldKey) await deletePrivateFile(oldKey);
+    if (
+      oldStored?.startsWith("private:") ||
+      oldStored?.startsWith("gridfs:") ||
+      oldStored?.startsWith("cloudinary:")
+    ) {
+      const [oldPrefix, , oldKey] = oldStored.split("|");
+      if (oldKey) {
+        const oldProvider =
+          oldPrefix === "cloudinary:" ? "cloudinary" : oldPrefix === "gridfs:" ? "gridfs" : "local";
+        await deletePrivateFile(oldKey, oldProvider);
+      }
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const saved = await savePrivateFile(buffer, `${employee.employeeCode}-photo`, file.name);
-    employee.profilePhotoUrl = `private:|${file.type}|${saved.storageKey}`;
+    const saved = await savePrivateFile(
+      buffer,
+      `${employee.employeeCode}-photo`,
+      file.name,
+      file.type
+    );
+    const prefix = saved.provider === "cloudinary" ? "cloudinary:" : "gridfs:";
+    employee.profilePhotoUrl = `${prefix}|${file.type}|${saved.storageKey}`;
     await employee.save();
 
     await recordAudit({
