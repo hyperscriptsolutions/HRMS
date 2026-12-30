@@ -87,6 +87,7 @@ const INITIAL_FORM = {
   bankAccountNumber: "",
   bankIfsc: "",
   panNumber: "",
+  leavePaid: "",
   leaveCasual: "",
   leaveSick: "",
   leaveEmergency: "",
@@ -192,7 +193,10 @@ export default function AdminEmployeesPage() {
     setSaving(true);
     try {
       const hasAnyQuota =
-        form.leaveCasual !== "" || form.leaveSick !== "" || form.leaveEmergency !== "";
+        form.leavePaid !== "" ||
+        form.leaveCasual !== "" ||
+        form.leaveSick !== "" ||
+        form.leaveEmergency !== "";
       const payload = {
         ...form,
         monthlyFixedSalary: Number(form.monthlyFixedSalary) || 0,
@@ -203,6 +207,7 @@ export default function AdminEmployeesPage() {
         overtimeRate: form.overtimeRate ? Number(form.overtimeRate) : 0,
         leaveQuota: hasAnyQuota
           ? {
+              paid: form.leavePaid !== "" ? Number(form.leavePaid) : null,
               casual: form.leaveCasual !== "" ? Number(form.leaveCasual) : null,
               sick: form.leaveSick !== "" ? Number(form.leaveSick) : null,
               emergency: form.leaveEmergency !== "" ? Number(form.leaveEmergency) : null,
@@ -801,40 +806,52 @@ export default function AdminEmployeesPage() {
 
                 <div className="space-y-1 sm:col-span-2">
                   <p className="text-xs font-semibold text-slate-700">
-                    Annual Leave / Holiday Allowance (optional — leave blank for company default, or enter 0)
+                    Monthly Leave / Holiday Allowance (optional — leave blank for company default, or enter 0)
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="space-y-1">
-                      <Label htmlFor="f-lc">Casual / yr</Label>
+                      <Label htmlFor="f-lp">Paid / mo</Label>
+                      <Input
+                        id="f-lp"
+                        type="number"
+                        min="0"
+                        max="31"
+                        placeholder="Default"
+                        value={form.leavePaid}
+                        onChange={(e) => setForm({ ...form, leavePaid: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="f-lc">Casual / mo</Label>
                       <Input
                         id="f-lc"
                         type="number"
                         min="0"
-                        max="365"
+                        max="31"
                         placeholder="Default"
                         value={form.leaveCasual}
                         onChange={(e) => setForm({ ...form, leaveCasual: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="f-ls">Sick / yr</Label>
+                      <Label htmlFor="f-ls">Sick / mo</Label>
                       <Input
                         id="f-ls"
                         type="number"
                         min="0"
-                        max="365"
+                        max="31"
                         placeholder="Default"
                         value={form.leaveSick}
                         onChange={(e) => setForm({ ...form, leaveSick: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="f-le">Emergency / yr</Label>
+                      <Label htmlFor="f-le">Emergency / mo</Label>
                       <Input
                         id="f-le"
                         type="number"
                         min="0"
-                        max="365"
+                        max="31"
                         placeholder="Default"
                         value={form.leaveEmergency}
                         onChange={(e) => setForm({ ...form, leaveEmergency: e.target.value })}
